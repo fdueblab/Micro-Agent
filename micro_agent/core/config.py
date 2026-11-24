@@ -44,6 +44,7 @@ class MemoryConfig:
 
 @dataclass
 class RAGConfig:
+    enabled: bool = True
     embedding_model: str = "text-embedding-3-small"
     chunk_size: int = 500
 
@@ -116,11 +117,18 @@ class AppConfig:
         _apply_env(cfg.agent, "max_steps", "AGENT_MAX_STEPS", int)
         _apply_env(cfg.platform, "ioeb_api_base_url", "IOEB_API_BASE_URL")
         _apply_env(cfg.platform, "request_timeout", "IOEB_REQUEST_TIMEOUT", float)
+        _apply_env(cfg.rag, "enabled", "RAG_ENABLED", _parse_bool)
 
         # 非 default profile 若未单独配置 api_key/base_url，则继承 default
         for name, prof in cfg.llm_profiles.items():
             if name == "default":
                 continue
+            # Named profiles may use another provider; override the endpoint and
+            # model together before inheriting any unspecified credentials.
+            prefix = f"LLM_{name.upper()}_"
+            _apply_env(prof, "model", prefix + "MODEL")
+            _apply_env(prof, "api_key", prefix + "API_KEY")
+            _apply_env(prof, "base_url", prefix + "BASE_URL")
             if not prof.api_key and cfg.llm.api_key:
                 prof.api_key = cfg.llm.api_key
             if not prof.base_url and cfg.llm.base_url:
@@ -131,6 +139,15 @@ class AppConfig:
             cfg.workspace = Path(ws)
 
         return cfg
+
+
+def _parse_bool(value: str) -> bool:
+    normalized = value.strip().lower()
+    if normalized in {"1", "true", "yes", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "off"}:
+        return False
+    raise ValueError("RAG_ENABLED must be true or false")
 
 
 def _apply_dict(obj: object, d: dict) -> None:

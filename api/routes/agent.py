@@ -118,6 +118,8 @@ _packaging_retriever = None
 
 async def _get_packaging_retriever():
     """延迟初始化服务封装知识库检索器（模块级单例）。"""
+    if not config.rag.enabled:
+        return None
     global _packaging_retriever
     if _packaging_retriever is not None:
         return _packaging_retriever
@@ -632,6 +634,8 @@ AML_AUTO_GENERATE_SYSTEM_PROMPT = (
 
 async def _get_aml_retriever(domain: str = ""):
     """延迟初始化算法模型知识库检索器（模块级单例）。"""
+    if not config.rag.enabled:
+        return None
     key = "clinical" if domain == "clinical" else "general"
     if key in _aml_retrievers:
         return _aml_retrievers[key]
